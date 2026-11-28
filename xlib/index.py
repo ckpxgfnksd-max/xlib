@@ -135,11 +135,16 @@ def build_vectors(posts: list[dict], cfg: Config, data_dir: Path, variant: str) 
     if path.exists():
         z = np.load(path)
         cache = {k: v for k, v in zip(z["keys"].tolist(), z["vecs"])}
-    keys = [f"{p['id']}:{_hash(doc_text(p, variant))}" for p in posts]
+    texts = [doc_text(p, variant)[: cfg.max_chars] for p in posts]  # the text actually sent
+    keys = [f"{p['id']}:{_hash(t)}" for p, t in zip(posts, texts)]
     missing = [i for i, k in enumerate(keys) if k not in cache]
-    if missing:
-        new = embed(cfg, [doc_text(posts[i], variant) for i in missing])
-        for i, v in zip(missing, new):
+    for start in range(0, len(missing), cfg.batch_size):
+        chunk = missing[start : start + cfg.batch_size]
+        for i, v in zip(chunk, embed(cfg, [texts[i] for i in chunk])):
             cache[keys[i]] = v
-        np.savez(path, keys=np.array(keys), vecs=np.stack([cache[k] for k in keys]))
+        # Save after every batch, so a run that fails later keeps what it already paid for.
+        done = list(cache)
+        np.savez(path, keys=np.array(done), vecs=np.stack([cache[k] for k in done]))
+    if missing or len(cache) != len(set(keys)):
+        np.savez(path, keys=np.array(keys), vecs=np.stack([cache[k] for k in keys]))  # drop stale entries
     return np.stack([cache[k] for k in keys]), len(missing)

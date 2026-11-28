@@ -28,7 +28,8 @@ def _thresholds(data_dir: Path) -> dict:
     path = data_dir / "thresholds.json"
     if path.exists():
         return json.loads(path.read_text())
-    return {"min_cosine": 0.0, "min_bm25": 0.0, "mode": "hybrid", "variant": "text+note", "age_boost": 0.0}
+    # Uncalibrated: embedding as in EVALS.md, and a BM25 floor above zero so unmatched posts never show.
+    return {"min_cosine": 0.45, "min_bm25": 5.0, "mode": "embed", "variant": "text+note", "age_boost": 0.0}
 
 
 def cmd_ingest(args, cfg) -> int:
@@ -64,8 +65,8 @@ def cmd_search(args, cfg) -> int:
     try:
         hits = s.rank(args.query, mode, th.get("age_boost", 0.0))
     except EmbeddingError as e:
-        print(f"xlib search: {e}", file=sys.stderr)
-        return 2
+        print(f"xlib search: embedding unavailable ({e}); using bm25", file=sys.stderr)
+        hits = s.rank(args.query, "bm25")
     used = mode if hits and (hits[0].cosine is not None or mode == "bm25") else "bm25"
     keep = relevant(hits, args.top, th["min_cosine"], th["min_bm25"])
     if args.json:

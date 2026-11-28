@@ -119,9 +119,85 @@ def test_search_b64_decodes(tmp_path, capsys):
 
     _, posts = build()
     write_jsonl(posts, tmp_path / "posts.jsonl")
+    (tmp_path / "thresholds.json").write_text(
+        '{"mode": "bm25", "variant": "text+note", "age_boost": 0.0, "min_cosine": 0.4, "min_bm25": 0.5}')
     os.environ["XLIB_DATA_DIR"] = str(tmp_path)
     try:
         code = main(["search", "--b64", base64.b64encode("验证 瓶颈".encode()).decode(), "--mode", "bm25"])
     finally:
         os.environ.pop("XLIB_DATA_DIR")
     assert code == 0 and "[X1] @alice" in capsys.readouterr().out
+
+
+def _rows():
+    return [p.to_json() for p in build()[1].values() if p.kept]
+
+
+def test_embed_progress_survives_a_failed_later_batch(tmp_path, monkeypatch):
+    import numpy as np
+    from xlib import index
+
+    calls = []
+
+    def fake_embed(cfg, texts, **kw):
+        calls.append(len(texts))
+        if len(calls) == 2:
+            raise index.EmbeddingError("HTTP 503")
+        return np.ones((len(texts), 3), dtype=np.float32)
+
+    monkeypatch.setattr(index, "embed", fake_embed)
+    cfg = Config(data_dir=tmp_path, batch_size=2)
+    rows = _rows()
+    try:
+        index.build_vectors(rows, cfg, tmp_path, "text")
+    except index.EmbeddingError:
+        pass
+    calls.clear()
+    monkeypatch.setattr(index, "embed", lambda cfg, texts, **kw: (calls.append(len(texts)), np.ones((len(texts), 3), dtype=np.float32))[1])
+    _, n = index.build_vectors(rows, cfg, tmp_path, "text")
+    assert n == len(rows) - 2 and calls == [len(rows) - 2], "the first batch was not re-sent"
+
+
+def test_cache_key_follows_truncation(tmp_path, monkeypatch):
+    import numpy as np
+    from xlib import index
+
+    monkeypatch.setattr(index, "embed", lambda cfg, texts, **kw: np.ones((len(texts), 3), dtype=np.float32))
+    rows = _rows()
+    index.build_vectors(rows, Config(data_dir=tmp_path, max_chars=4), tmp_path, "text")
+    _, n = index.build_vectors(rows, Config(data_dir=tmp_path, max_chars=100), tmp_path, "text")
+    assert n == len(rows)
+
+
+def test_search_falls_back_to_bm25_when_embed_mode_fails(tmp_path, capsys):
+    import json as _json
+    from xlib.cli import main
+
+    _, posts = build()
+    write_jsonl(posts, tmp_path / "posts.jsonl")
+    (tmp_path / "thresholds.json").write_text(_json.dumps(
+        {"mode": "embed", "variant": "text+note", "age_boost": 0.0, "min_cosine": 0.4, "min_bm25": 0.5}))
+    os.environ["XLIB_DATA_DIR"] = str(tmp_path)
+    try:
+        code = main(["search", "验证 瓶颈"])
+    finally:
+        os.environ.pop("XLIB_DATA_DIR")
+    out = capsys.readouterr().out
+    assert code == 0 and out.startswith("X 库 · 命中") and "bm25" in out.splitlines()[0]
+
+
+def test_deploy_stops_before_sending_when_posts_missing(tmp_path):
+    import subprocess
+
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    log = tmp_path / "ssh.log"
+    (fake / "ssh").write_text(f"#!/bin/sh\necho called >> {log}\ncat >/dev/null\n")
+    (fake / "ssh").chmod(0o755)
+    root = Path(__file__).resolve().parent.parent
+    r = subprocess.run(
+        ["sh", str(root / "scripts/deploy-remote.sh"), "host"],
+        env={**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "XLIB_DATA_DIR": str(tmp_path / "empty")},
+        capture_output=True, text=True,
+    )
+    assert r.returncode != 0 and not log.exists()
