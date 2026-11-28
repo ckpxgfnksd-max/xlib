@@ -73,11 +73,22 @@ class EmbeddingError(RuntimeError):
     pass
 
 
-def embed(cfg: Config, texts: list[str], retries: int = 4) -> np.ndarray:
+def format_query(cfg: Config, query: str) -> str:
+    """Qwen3-embedding wants an instruction on queries only, not on documents."""
+    flat = " ".join(query.split())
+    return f"Instruct: {cfg.query_instruction}\nQuery:{flat}"[: cfg.max_chars]
+
+
+def embed(cfg: Config, texts: list[str], retries: int = 4, query: bool = False) -> np.ndarray:
     """Embed texts in batches. Retries 409 (GPU held) and 503 with backoff, then raises EmbeddingError."""
     if cfg.offline:
         raise EmbeddingError("offline (XLIB_OFFLINE=1)")
-    key = cfg.api_key()
+    if query:
+        texts = [format_query(cfg, t) for t in texts]
+    try:
+        key = cfg.api_key()
+    except OSError:
+        raise EmbeddingError("key file unreadable") from None
     out: list[list[float]] = []
     for start in range(0, len(texts), cfg.batch_size):
         batch = [t[: cfg.max_chars] for t in texts[start : start + cfg.batch_size]]

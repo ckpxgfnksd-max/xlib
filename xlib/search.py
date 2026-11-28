@@ -41,7 +41,7 @@ class Searcher:
         if mode in ("hybrid", "embed") and self.vecs is not None:
             try:
                 if qvec is None:
-                    qvec = embed(self.cfg, [query], retries=1)[0]
+                    qvec = embed(self.cfg, [query], retries=1, query=True)[0]
                 cos = self.vecs @ qvec
             except EmbeddingError:
                 cos = None

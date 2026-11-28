@@ -97,3 +97,31 @@ def test_eval_sets_and_metrics():
     assert {q["relevant"][0] for q in note_queries(rows)} == {"100", "200"}
     m = metrics(["9", "100"], ["100"])
     assert m["recall"] == 1.0 and m["mrr"] == 0.5
+
+
+def test_key_file_skips_comments(tmp_path):
+    kf = tmp_path / "k.keys"
+    kf.write_text("# comment\n\nsecret-1\nsecret-2\n")
+    os.environ.pop("XLIB_API_KEY", None)
+    assert Config(key_file=str(kf)).api_key() == "secret-1"
+
+
+def test_query_format_has_instruction_and_flat_text():
+    from xlib.index import format_query
+
+    q = format_query(Config(query_instruction="find posts"), "a\n b  c")
+    assert q == "Instruct: find posts\nQuery:a b c"
+
+
+def test_search_b64_decodes(tmp_path, capsys):
+    import base64
+    from xlib.cli import main
+
+    _, posts = build()
+    write_jsonl(posts, tmp_path / "posts.jsonl")
+    os.environ["XLIB_DATA_DIR"] = str(tmp_path)
+    try:
+        code = main(["search", "--b64", base64.b64encode("验证 瓶颈".encode()).decode(), "--mode", "bm25"])
+    finally:
+        os.environ.pop("XLIB_DATA_DIR")
+    assert code == 0 and "[X1] @alice" in capsys.readouterr().out

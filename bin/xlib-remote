@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Run `xlib search` on the embedding host over SSH; fall back to local BM25 when the host does not answer.
+
+    xlib-remote "<question>" [--top 5]
+
+Client config: ~/.config/xlib/remote.json with ssh_target, remote_command and optional wsl_distro, timeout_s.
+The query travels as base64, so shell characters on the remote side cannot change the command.
+Exit codes match `xlib search`: 0 hits, 1 nothing relevant, 2 could not run.
+"""
+import base64
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CONFIG = Path(os.environ.get("XLIB_REMOTE_CONFIG", Path.home() / ".config/xlib/remote.json"))
+SAFE = re.compile(r"^[A-Za-z0-9@._/:=+-]+$")
+
+
+def local(query: str, top: str, reason: str) -> int:
+    sys.path.insert(0, str(ROOT))
+    os.environ["XLIB_OFFLINE"] = "1"
+    from xlib.cli import main
+
+    print(f"(embedding 主机不可用：{reason}；以下为本地 bm25)", file=sys.stderr)
+    return main(["search", query, "--top", top, "--mode", "bm25"])
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if not args or args[0].startswith("-"):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    query, top = args[0], "5"
+    if "--top" in args:
+        top = args[args.index("--top") + 1]
+    if not top.isdigit():
+        return 2
+    try:
+        cfg = json.loads(CONFIG.read_text())
+        parts = [cfg["ssh_target"], cfg["remote_command"], cfg.get("wsl_distro", "")]
+        if not all(SAFE.match(p) for p in parts if p):
+            raise ValueError("unsafe characters in remote config")
+    except (OSError, ValueError, KeyError) as e:
+        return local(query, top, f"config: {e}")
+    b64 = base64.b64encode(query.encode()).decode()
+    remote = f"{cfg['remote_command']} search --b64 {b64} --top {top}"
+    if cfg.get("wsl_distro"):
+        remote = f"wsl.exe -d {cfg['wsl_distro']} -- {remote}"
+    try:
+        r = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", cfg["ssh_target"], remote],
+            capture_output=True, text=True, timeout=float(cfg.get("timeout_s", 90)),
+        )
+    except (subprocess.TimeoutExpired, FileNotFoundError) as e:
+        return local(query, top, type(e).__name__)
+    if r.returncode in (0, 1) and r.stdout.startswith("X 库"):
+        sys.stdout.write(r.stdout)
+        return r.returncode
+    err = (r.stderr.strip().splitlines() or [f"ssh exit {r.returncode}"])[-1]
+    return local(query, top, err[:120])
+
+
+sys.exit(main())

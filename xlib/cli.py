@@ -89,7 +89,7 @@ def cmd_eval(args, cfg) -> int:
     qvec_cache: dict[str, np.ndarray] = {}
     all_q = [q["query"] for q in themes + notes] + irrelevant
     try:
-        vecs = embed(cfg, all_q)
+        vecs = embed(cfg, all_q, query=True)
         qvec_cache = dict(zip(all_q, vecs))
         modes = ("bm25", "embed", "hybrid")
     except EmbeddingError as e:
@@ -128,6 +128,8 @@ def cmd_eval(args, cfg) -> int:
                       + (f"  notes MRR {row['notes']['mrr']:.3f}" if "notes" in row else ""))
     report["configs"] = configs
     best = max(configs, key=lambda r: r["dev"].get("ndcg", 0))
+    if args.pick:
+        best = next(r for r in configs if r["name"] == args.pick)
     report["chosen_on_dev"] = best["name"]
     # Floor: the highest top-1 score any irrelevant query reached. Report how many real queries clear it.
     cos_floor = max((c for c in best["irrelevant_top_cosine"] if c is not None), default=0.0)
@@ -144,7 +146,7 @@ def cmd_eval(args, cfg) -> int:
     ev.write(cfg.data_dir / "thresholds.json", th)
     ev.write(cfg.data_dir / "eval_report.json", report)
     print(f"floor: {th}")
-    print(f"best on dev: {best['name']} (heldout nDCG {best['heldout'].get('ndcg', 0):.3f}, CI {best['heldout_ndcg_ci']})")
+    print(f"chosen: {best['name']} (heldout nDCG {best['heldout'].get('ndcg', 0):.3f}, CI {best['heldout_ndcg_ci']})")
     return 0
 
 
@@ -153,11 +155,20 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("ingest"); p.add_argument("source")
     sub.add_parser("embed")
-    p = sub.add_parser("search"); p.add_argument("query"); p.add_argument("--top", type=int, default=5)
+    p = sub.add_parser("search"); p.add_argument("query", nargs="?"); p.add_argument("--top", type=int, default=5)
+    p.add_argument("--b64", help="query as base64 UTF-8 (used over ssh so shell characters cannot interfere)")
     p.add_argument("--mode", choices=("hybrid", "bm25", "embed")); p.add_argument("--json", action="store_true")
     p = sub.add_parser("eval"); p.add_argument("source")
+    p.add_argument("--pick", help="configuration to write thresholds for, e.g. embed/text+note/age0.0")
     p.add_argument("--irrelevant", default=str(Path(__file__).resolve().parent.parent / "eval/irrelevant.txt"))
     args = ap.parse_args(argv)
+    if args.cmd == "search":
+        if args.b64:
+            import base64
+
+            args.query = base64.b64decode(args.b64).decode("utf-8")
+        if not args.query:
+            ap.error("search needs a query or --b64")
     cfg = load_config()
     cfg.data_dir.mkdir(parents=True, exist_ok=True)
     return {"ingest": cmd_ingest, "embed": cmd_embed, "search": cmd_search, "eval": cmd_eval}[args.cmd](args, cfg)

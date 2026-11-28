@@ -85,11 +85,35 @@ def file_kind(path: str) -> str | None:
 
 
 def clean_note(line: str) -> str:
-    line = MD_LINK_RE.sub(r"\1", line)
+    line = MD_LINK_RE.sub(r"\1", line).replace("**", "")
     line = STATUS_RE.sub("", line)
     line = re.sub(r"\(\d{4}-\d{2}-\d{2}[^)]*\)", "", line)
     line = re.sub(r"^\W*(post|帖子|链接|link|keeper|原帖)\s*[:：]\s*", "", line.strip(" -*>\t"), flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", line).strip(" →:：")
+
+
+BLOCK_SKIP_RE = re.compile(r"^\W*(id|bookmarked|链接|link)\W*[:：]", re.IGNORECASE)
+
+
+def block_note(lines: list[str], i: int, limit: int = 400) -> str:
+    """Join the non-blank lines around line i, stopping at blank lines and #### headings."""
+    lo = i
+    while lo > 0 and lines[lo - 1].strip() and not lines[lo - 1].startswith("#### "):
+        lo -= 1
+        if lines[lo].startswith("##### "):
+            break
+    hi = i
+    while hi + 1 < len(lines) and lines[hi + 1].strip() and not lines[hi + 1].startswith("#"):
+        hi += 1
+    parts = []
+    for j in range(lo, hi + 1):
+        if j == i or BLOCK_SKIP_RE.match(lines[j].strip(" -*")):
+            continue
+        text = clean_note(lines[j].lstrip("#").strip())
+        text = re.sub(r"^\W*(summary|why)\W*[:：]\s*", "", text, flags=re.IGNORECASE)
+        if text:
+            parts.append(text)
+    return " ".join(parts)[:limit].strip()
 
 
 def parse_fulltext(lines: list[str], start: int) -> str:
@@ -152,9 +176,10 @@ def ingest(files: list[tuple[str, list[str]]]) -> dict[str, Post]:
                     "q_tags": [f"Q{q}" for q in QTAG_RE.findall(line)],
                     "note": clean_note(line),
                 }
-                if len(note["note"]) < 12 and section:
-                    # A bare link line (grapeot notes): the section heading carries the note.
-                    note["note"] = re.sub(r"[（(]\d{15,}[）)]", "", section).strip()
+                if len(note["note"]) < 12 or note["note"].lower().startswith("id:"):
+                    # The link sits on its own line; the note is the item block around it,
+                    # or, failing that, the section heading.
+                    note["note"] = block_note(lines, i) or re.sub(r"[（(]\d{15,}[）)]", "", section).strip()
                 if note not in post.notes:
                     post.notes.append(note)
                 post.kept = post.kept or kept_here

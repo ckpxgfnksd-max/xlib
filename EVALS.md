@@ -1,0 +1,38 @@
+# EVALS
+
+Run 2026-11-28 on a personal archive: 819 posts linked, 758 selected by the filter, 748 with full text. Embeddings: `qwen3-embedding:8b` through an OpenAI-compatible endpoint on a local GPU host. Query instruction: `Instruct: Given a question, retrieve X posts that answer it or bear on it\nQuery:<q>` (queries only). Rerun with `xlib eval <archive>`; the raw report is `eval_report.json` in the data directory.
+
+The query sets come from the archive, so nobody hand-picks the answers (see `xlib/evaluate.py`):
+
+- **Notes, 748 queries.** Query: the filter's own one-line note on a post, usually Chinese for an English post. Relevant: that post. Index: post text only (`text` variant), so the note is not in the document. This is a cross-lingual paraphrase test, and it is the set large enough to decide on.
+- **Themes, 15 queries (12 dev, 3 held-out by a fixed hash).** Query: a recurring theme title from a weekly review. Relevant: selected posts by the @authors the theme names, first seen in that week. Labels are noisy, since every post by a named author that week counts.
+- **Irrelevant, 10 queries** (`eval/irrelevant.txt`, cat nails, sourdough, guitar chords). They set the floor below which search prints `X 库 · 无相关`.
+
+## Results
+
+Intervals are 95% bootstrap intervals of the mean.
+
+| Configuration | Notes MRR | Notes recall@10 | Themes dev nDCG@10 | Themes held-out nDCG@10 |
+|---|---|---|---|---|
+| bm25 / text | 0.454 [0.420, 0.489] | 0.521 | 0.099 | 0.050 [0, 0.149] |
+| **embed / text** | **0.875 [0.853, 0.897]** | **0.916** | 0.227 | 0.084 [0, 0.180] |
+| hybrid (RRF) / text | 0.549 [0.515, 0.582] | 0.647 | 0.083 | 0.073 [0, 0.220] |
+| hybrid / text, age boost 0.1 | 0.520 [0.486, 0.552] | 0.640 | 0.065 | 0.073 [0, 0.220] |
+| bm25 / text+note | n/a (leaks) | n/a | 0.370 | 0.047 [0, 0.073] |
+| embed / text+note | n/a | n/a | 0.317 | 0.130 [0, 0.249] |
+| hybrid / text+note | n/a | n/a | 0.382 | 0.142 [0, 0.315] |
+| hybrid / text+note, age boost 0.1 | n/a | n/a | 0.350 | 0.105 [0, 0.205] |
+
+## What the numbers decide
+
+- **Embedding beats BM25 and beats equal-weight hybrid.** On 748 queries, embedding MRR is 0.875 and BM25 is 0.454, with intervals far apart. Hybrid with reciprocal rank fusion lands at 0.549: BM25 cannot match Chinese notes to English posts, and equal fusion pulls the embedding ranking down. Shipped mode: `embed`.
+- **The theme set cannot separate configurations.** The 3 held-out queries give intervals that span 0 to 0.3 for every row. The dev gap between hybrid (0.382) and embed (0.317) on text+note is within that noise, so it does not override the notes result.
+- **Notes go into the index (`text+note`).** The notes set cannot score this variant, since the note would be in the document. It is chosen because the themes set scores text+note higher than text for every mode (dev 0.317 against 0.227 for embed), and because a search should also find a post by what the reader wrote about it.
+- **The age boost is off.** It lowered every score it touched by 0.02 to 0.04. The hit block still shows when each post was saved.
+- **Floor.** The highest top-1 cosine among the irrelevant queries is 0.464. The floor is 0.469. At that floor, 14 of 15 theme queries still return hits, and all 10 irrelevant queries return `无相关`.
+
+## Not measured yet
+
+- The A/B test from the spec: answer the same question with and without the library, judge blind, and name the post that made the difference. This needs an answering model and a judge from another model family, and it has not run.
+- Real use: how many `[Xn]` citations end up in deep-research reports over two weeks.
+- The 10 selected posts without full text are indexed by their notes only.

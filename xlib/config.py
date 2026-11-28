@@ -22,14 +22,21 @@ class Config:
     data_dir: Path = Path("data")
     keychain_service: str | None = None
     keychain_account: str | None = None
+    key_file: str | None = None
+    query_instruction: str = "Given a question, retrieve X posts that answer it or bear on it"
     batch_size: int = 32
-    max_chars: int = 8000
-    timeout: int = 180
+    max_chars: int = 3000
+    timeout: int = 600
     offline: bool = bool(os.environ.get("XLIB_OFFLINE"))
 
     def api_key(self) -> str:
         if os.environ.get("XLIB_API_KEY"):
             return os.environ["XLIB_API_KEY"].strip()
+        if self.key_file:
+            for line in Path(self.key_file).read_text().splitlines():
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    return line
         if self.keychain_service:
             cmd = ["/usr/bin/security", "find-generic-password", "-s", self.keychain_service, "-w"]
             if self.keychain_account:
@@ -44,7 +51,7 @@ def load_config() -> Config:
     values: dict = {}
     if CONFIG_FILE.exists():
         values.update(tomllib.loads(CONFIG_FILE.read_text()))
-    for field in ("base_url", "model", "data_dir", "keychain_service", "keychain_account"):
+    for field in ("base_url", "model", "data_dir", "keychain_service", "keychain_account", "key_file"):
         env = os.environ.get("XLIB_" + field.upper())
         if env:
             values[field] = env
