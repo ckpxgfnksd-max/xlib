@@ -1,6 +1,6 @@
 # EVALS
 
-Run 2026-11-28 on a personal archive: 819 posts linked, 758 selected by the filter, 748 with full text. Embeddings: `qwen3-embedding:8b` through an OpenAI-compatible endpoint on a local GPU host. Query instruction: `Instruct: Given a question, retrieve X posts that answer it or bear on it\nQuery:<q>` (queries only). Rerun with `xlib eval <archive>`; the raw report is `eval_report.json` in the data directory.
+Run 2026-11-28 on a personal archive (numbers from the run before the cache-key change; the rerun after it moved no metric by more than 0.006): 819 posts linked, 758 selected by the filter, 748 with full text. Embeddings: `qwen3-embedding:8b` through an OpenAI-compatible endpoint on a local GPU host. Query instruction: `Instruct: Given a question, retrieve X posts that answer it or bear on it\nQuery:<q>` (queries only). Rerun with `xlib eval <archive>`; the raw report is `eval_report.json` in the data directory.
 
 The query sets come from the archive, so nobody hand-picks the answers (see `xlib/evaluate.py`):
 
@@ -29,7 +29,7 @@ Intervals are 95% bootstrap intervals of the mean.
 - **The theme set cannot separate configurations.** The 3 held-out queries give intervals that span 0 to 0.3 for every row. The dev gap between hybrid (0.382) and embed (0.317) on text+note is within that noise, so it does not override the notes result.
 - **Notes go into the index (`text+note`).** The notes set cannot score this variant, since the note would be in the document. It is chosen because the themes set scores text+note higher than text for every mode (dev 0.317 against 0.227 for embed), and because a search should also find a post by what the reader wrote about it.
 - **The age boost is off.** It lowered every score it touched by 0.02 to 0.04. The hit block still shows when each post was saved.
-- **Floor.** The highest top-1 cosine among the irrelevant queries is 0.464. The floor is 0.469. At that floor, 14 of 15 theme queries still return hits, and all 10 irrelevant queries return `无相关`.
+- **Floor.** The floor sits 0.005 above the highest top-1 cosine any irrelevant query reached; after the last re-embed it is 0.472. At that floor, 13 of 15 theme queries still return hits, and all 10 irrelevant queries return `无相关`.
 
 ## Not measured yet
 
