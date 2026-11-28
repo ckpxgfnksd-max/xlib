@@ -19,6 +19,7 @@ import numpy as np
 
 from xlib.config import Config
 
+CACHE_FORMAT = "v2"
 CJK_RE = re.compile(r"[㐀-鿿豈-﫿]+")
 WORD_RE = re.compile(r"[a-z0-9_@#$%.+-]+")
 
@@ -136,7 +137,8 @@ def build_vectors(posts: list[dict], cfg: Config, data_dir: Path, variant: str) 
         z = np.load(path)
         cache = {k: v for k, v in zip(z["keys"].tolist(), z["vecs"])}
     texts = [doc_text(p, variant)[: cfg.max_chars] for p in posts]  # the text actually sent
-    keys = [f"{p['id']}:{_hash(t)}" for p, t in zip(posts, texts)]
+    # The key covers the cache format and every input that shapes the vector, so no older cache can match.
+    keys = [f"{p['id']}:{_hash(f'{CACHE_FORMAT}|{cfg.max_chars}|{t}')}" for p, t in zip(posts, texts)]
     missing = [i for i, k in enumerate(keys) if k not in cache]
     for start in range(0, len(missing), cfg.batch_size):
         chunk = missing[start : start + cfg.batch_size]

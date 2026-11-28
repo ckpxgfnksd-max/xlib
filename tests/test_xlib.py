@@ -201,3 +201,16 @@ def test_deploy_stops_before_sending_when_posts_missing(tmp_path):
         capture_output=True, text=True,
     )
     assert r.returncode != 0 and not log.exists()
+
+
+def test_cache_from_an_older_key_format_is_not_reused(tmp_path, monkeypatch):
+    import numpy as np
+    from xlib import index
+
+    monkeypatch.setattr(index, "embed", lambda cfg, texts, **kw: np.ones((len(texts), 3), dtype=np.float32))
+    rows = _rows()
+    cfg = Config(data_dir=tmp_path)
+    old_keys = [f"{p['id']}:{index._hash(index.doc_text(p, 'text'))}" for p in rows]  # v1: hash of the full text
+    np.savez(index.vector_path(tmp_path, cfg, "text"), keys=np.array(old_keys), vecs=np.zeros((len(rows), 3)))
+    _, n = index.build_vectors(rows, cfg, tmp_path, "text")
+    assert n == len(rows)
