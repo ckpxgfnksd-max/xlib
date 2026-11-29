@@ -230,9 +230,14 @@ def test_remote_accepts_the_search_subcommand_word(tmp_path):
     cfg.write_text(json.dumps({"ssh_target": "host", "remote_command": "/opt/xlib/run"}))
     root = Path(__file__).resolve().parent.parent
     env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "XLIB_REMOTE_CONFIG": str(cfg)}
-    for argv in (["search", "验证瓶颈"], ["验证瓶颈"]):
+    def sent(argv):
         log.unlink(missing_ok=True)
         subprocess.run([sys.executable, str(root / "bin/xlib-remote"), *argv], env=env, capture_output=True, text=True)
-        sent = log.read_text()
-        assert base64.b64encode("验证瓶颈".encode()).decode() in sent
-        assert base64.b64encode(b"search").decode() not in sent
+        return log.read_text().splitlines()[-1]
+
+    b64 = lambda q: base64.b64encode(q.encode()).decode()  # noqa: E731
+    for argv in (["search", "验证瓶颈"], ["验证瓶颈"]):
+        assert sent(argv) == f"/opt/xlib/run search --b64 {b64('验证瓶颈')} --top 5"
+    assert sent(["search"]) == f"/opt/xlib/run search --b64 {b64('search')} --top 5"
+    assert sent(["search", "--top", "3"]) == f"/opt/xlib/run search --b64 {b64('search')} --top 3"
+    assert sent(["search", "search"]) == f"/opt/xlib/run search --b64 {b64('search')} --top 5"

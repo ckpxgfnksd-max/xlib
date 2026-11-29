@@ -31,7 +31,9 @@ def local(query: str, top: str, reason: str) -> int:
 
 def main() -> int:
     args = sys.argv[1:]
-    if args[:1] == ["search"]:  # same call shape as `xlib search`; without this, "search" became the query
+    # Accept the `xlib search "<q>"` call shape. "search" is a subcommand only when a question follows it;
+    # alone or before an option it is the question itself.
+    if len(args) > 1 and args[0] == "search" and not args[1].startswith("-"):
         args = args[1:]
     if not args or args[0].startswith("-"):
         print(__doc__.strip(), file=sys.stderr)
