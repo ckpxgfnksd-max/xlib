@@ -10,7 +10,7 @@ from xlib.config import Config  # noqa: E402
 from xlib.evaluate import metrics, note_queries, theme_queries  # noqa: E402
 from xlib.index import tokenize  # noqa: E402
 from xlib.ingest import ingest, split_bundle, write_jsonl, read_jsonl  # noqa: E402
-from xlib.search import Searcher, relevant, render  # noqa: E402
+from xlib.search import FOOTER, Searcher, relevant, render  # noqa: E402
 
 BUNDLE = """# bundle
 
@@ -87,6 +87,9 @@ def test_bm25_search_and_render(tmp_path):
     out = render(relevant(hits, 3, 0.0, 0.5), len(s.posts), "bm25")
     assert out.startswith("X 库 · 命中") and "[X1] @alice" in out and "当初的标注" in out
     assert render([], 3, "bm25").startswith("X 库 · 无相关")
+    # Hits come with the answer-first instruction as the last line; the empty block carries none.
+    assert out.splitlines()[-1] == FOOTER and "「X 库里相关的」" in FOOTER and "正文不引用" in FOOTER
+    assert FOOTER not in render([], 3, "bm25")
 
 
 def test_eval_sets_and_metrics():

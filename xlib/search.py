@@ -98,6 +98,11 @@ def _note(post: dict) -> str:
     return n["note"]
 
 
+# How the reader should use the hits: answer first, then list them. Blind A/B in EVALS.md: hits used inside the
+# answer scored worse than no library on held-out questions; answer-first with a separate list did not.
+FOOTER = "先不看这些帖子，独立写完回答，正文不引用它们；答完后另起一节「X 库里相关的」，每条一行：[Xn] @作者：这条帖子和回答的哪一点有关、补充了什么；标注看不出内容或不相关的不列，都不列就写「无」。"
+
+
 def render(hits: list[Hit], total: int, mode: str) -> str:
     if not hits:
         return f"X 库 · 无相关（{mode}，{total} 条中没有过阈值的帖子）"
@@ -111,7 +116,7 @@ def render(hits: list[Hit], total: int, mode: str) -> str:
         lines.append(f"[X{i}] @{p['author']} · 收于 {p['first_seen']} · {tags} · {p['url']}")
         if note:
             lines.append(f"     当初的标注：{note}")
-    lines.append("正文里被这些帖子支撑或改变的判断，标 [Xn]。")
+    lines.append(FOOTER)
     return "\n".join(lines)
 
 

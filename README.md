@@ -1,6 +1,6 @@
 # xlib
 
-Search your own curated X posts while you discuss or research something, and see which posts shaped the answer.
+Search your own curated X posts while you discuss or research something, and see which of them bear on the answer.
 
 xlib reads an archive of posts that a filter has already selected (daily digests, saved posts, per-author notes), builds one row per post ID, and ranks the rows for a question with BM25, embeddings, or both. Every search prints a fixed block, so the reader can tell the library ran and what it returned:
 
@@ -9,7 +9,7 @@ X 库 · 命中 2 条（hybrid，758 条中）
 [X1] @alice · 收于 2026-11-20 · Q4/Q9 · https://x.com/alice/status/100
      当初的标注：Q9/Q4：审代码比写代码慢，agent 写得快但验收跟不上。
 [X2] ...
-正文里被这些帖子支撑或改变的判断，标 [Xn]。
+先不看这些帖子，独立写完回答，正文不引用它们；答完后另起一节「X 库里相关的」，每条一行：[Xn] @作者：这条帖子和回答的哪一点有关、补充了什么；标注看不出内容或不相关的不列，都不列就写「无」。
 ```
 
 When nothing clears the calibrated floor it prints one line, `X 库 · 无相关`, and exits 1.
@@ -53,4 +53,4 @@ See [EVALS.md](EVALS.md). Two query sets are derived from the archive itself, so
 
 ## Use from an agent
 
-[skill/SKILL.md](skill/SKILL.md) tells an agent when to call `xlib search` during a discussion or research task and how to cite `[Xn]`.
+[skill/SKILL.md](skill/SKILL.md) tells an agent when to call `xlib search` during a discussion or research task: answer first, then list the posts that bear on the answer. EVALS.md has the blind A/B behind that order.
