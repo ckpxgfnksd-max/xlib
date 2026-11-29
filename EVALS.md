@@ -79,9 +79,27 @@ What the numbers decide:
 
 Taken together: injecting hits into the answer does not improve answers for a blind outside reader, and on held-out questions it hurts.
 
+## Round 3: answer first, then list the posts (2026-11-29)
+
+Arm P gets the hit block with a footer that says: write the answer without the posts and cite none of them, then add a section `X 库里相关的` with one line per post that bears on the answer. P answered in the same batch sizes as A and B (17 and 10), so length is not a confound this time: P bodies average 413 characters against about 420 for A, and contain no citations. The judge saw P exactly as a reader would, list included. A, B and P were judged together, twice each.
+
+| | Dev (15) | Held-out (10) | All 25 |
+|---|---|---|---|
+| P vs B, better / worse / tied | 8 / 4 / 3, mean +0.40 | 7 / 2 / 1, mean +0.62 | 15 / 6 / 4 (sign test p = 0.08) |
+| P vs A | 9 / 5 / 1, mean +0.36 | 2 / 6 / 2, mean -0.51 | 11 / 11 / 3 |
+| B vs A | 3 / 9 / 3, mean -0.04 | **1 / 9 / 0, p = 0.02, mean -1.14** | **4 / 18 / 3, p = 0.004** |
+
+What the numbers decide:
+
+- **Answer-first removes the harm.** P beats the old in-body use on both sets, and against no library it comes out even over 25 questions (11 better, 11 worse). Its reliability score is back at the no-library level (7.07 against 6.80 on dev, 6.45 against 6.70 held-out).
+- **The old in-body use loses again.** B against A on held-out repeats round 2 (1 better, 9 worse). That is the result this change acts on.
+- **What the list adds is not measured by this judge.** By construction the body matches a no-library answer, so the list is what is left. A blind outside reader neither rewards nor punishes it. Its point is that the user sees which saved posts bear on the question, which this test does not score.
+
+Shipped: the block footer is now the answer-first instruction. Untested addition: the footer also says to leave out posts whose note gives no content; in round 3 the answering agent listed link-only notes with "adds little".
+
 ## Not measured yet
 
 - A judge that can check recent claims, or the user's own blind ratings.
-- A design where the answer is written first and the hits come after it as a separate list.
+- Whether the separate list is worth its length to the user: needs the user's own ratings.
 - Real use: how many `[Xn]` citations end up in deep-research reports over two weeks.
 - The 10 selected posts without full text are indexed by their notes only.
