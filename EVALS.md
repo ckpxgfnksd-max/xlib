@@ -31,8 +31,36 @@ Intervals are 95% bootstrap intervals of the mean.
 - **The age boost is off.** It lowered every score it touched by 0.02 to 0.04. The hit block still shows when each post was saved.
 - **Floor.** The floor sits 0.005 above the highest top-1 cosine any irrelevant query reached; after the last re-embed it is 0.472. At that floor, 13 of 15 theme queries still return hits, and all 10 irrelevant queries return `无相关`.
 
+## Blind A/B: does the library make answers better? (2026-11-29)
+
+15 discussion questions written from the user's interests, not from the posts (cross-model review, agent cost, unattended agents, one-person companies, kids and AI, human control), plus 2 off-topic controls. Three arms answered every question with the same model (Claude Opus 5.5) and the same instructions:
+
+- **A**: no library.
+- **B**: the hit block exactly as `recall` prints it (author, link, the saved one-line note).
+- **C**: the hit block plus up to 600 characters of each post's text.
+
+A judge from another family (`gpt-6-astra`, high effort) saw the three answers labelled 甲乙丙 in a random order, with `[Xn]` tags and links removed. It scored each answer 1 to 10 on specific, insight, reliable and useful, and ranked them. Every question was judged twice, the second time in reverse order. Prompts, answers and judge outputs stay private, since the answers quote saved posts.
+
+| | B vs A | C vs A |
+|---|---|---|
+| Questions ranked better / worse / tied | 4 / 7 / 4 (sign test p = 0.55) | 7 / 6 / 2 (p = 1.0) |
+| Mean score difference (of 10) | -0.02 | +0.00 |
+| insight | 5.43 vs 4.80 | 5.67 vs 4.80 |
+| reliable | 6.37 vs 7.17 | 6.47 vs 7.17 |
+
+Noise: on the two control questions, where all three arms got the same input (`无相关`), arm means still differ by up to 1.4 points, and the judge picked the same winner in both orders on 10 of 15 questions.
+
+What the numbers decide:
+
+- **No average gain.** Neither arm beats no-library over 15 questions. Adding post text (C) does not beat the block alone (B): 6 better, 8 worse.
+- **It trades reliability for insight.** With the library, answers carry more ideas the judge had not seen (+0.6 to +0.9) but read as less reliable (-0.7 to -0.8). The judge discounts named claims it cannot check.
+- **Clear wins are narrow practitioner questions.** Cross-model review (+2.6, both orders; the deciding posts were @poteto on spending review tokens on empirical tests and @garrytan on falling cross-review value), why adoption is slow (+2.8; @ruima on enterprise context), where humans sign in an agent fleet (+0.7, both orders; @indigox on onboarding agents like hires, @ctatedev on per-write approval).
+- **Clear losses are broad questions whose hits are opinions.** Human control after superintelligence (-1.8 / -2.4): the library answers spent their length listing who said what (@sama, @janleike, @alexandr_wang) and dropped mechanisms the no-library answer had (multi-party sign-off, approval for self-modification). Unattended coding agents (-1.1 / -1.6): the library answers followed the posts and lost write-protected acceptance tests and budget caps.
+
+Change this suggests, not yet made or tested: tell the answering agent to use a hit only when it carries a mechanism, number or practice, and never to replace its own reasoning with a list of who said what.
+
 ## Not measured yet
 
-- The A/B test from the spec: answer the same question with and without the library, judge blind, and name the post that made the difference. This needs an answering model and a judge from another model family, and it has not run.
+- The A/B after the instruction change above.
 - Real use: how many `[Xn]` citations end up in deep-research reports over two weeks.
 - The 10 selected posts without full text are indexed by their notes only.
