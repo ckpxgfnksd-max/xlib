@@ -59,8 +59,29 @@ What the numbers decide:
 
 Change this suggests, not yet made or tested: tell the answering agent to use a hit only when it carries a mechanism, number or practice, and never to replace its own reasoning with a list of who said what.
 
+## Round 2: a stricter instruction, plus 10 held-out questions (2026-11-29)
+
+Round 1 suggested telling the agent to answer from its own judgment first and cite only posts that carry a mechanism, number or practice. Round 2 tested that as a new footer on the hit block (arm N, `先按自己的判断回答；只引用带机制、数字或做法的帖子，标 [Xn]；只有观点的帖子不转述，不罗列谁说过什么。`). Ten new questions, written after round 1 and never used to shape the instruction, are the held-out set. All three arms (A no library, B round-1 block, N new footer) were judged together, twice each, as before.
+
+| | Dev (15, as round 1) | Held-out (10) |
+|---|---|---|
+| B vs A, better / worse / tied | 5 / 7 / 3, mean -0.17 | **1 / 8 / 1, p = 0.04, mean -0.96** |
+| N vs A | 5 / 8 / 2, mean -0.09 | **0 / 9 / 1, p = 0.004, mean -1.00** |
+| N vs B | 7 / 5 / 3, mean +0.08 | 3 / 3 / 4, mean -0.04 |
+| reliable, A / B / N | 7.07 / 6.43 / 6.77 | 6.75 / 5.50 / 5.70 |
+| specific, A / B / N | 6.93 / 6.73 / 6.73 | 7.40 / 6.30 / 6.20 |
+
+What the numbers decide:
+
+- **The new instruction does not help.** N is level with B on both sets. It did cut citations (1.8 per answer against 4.3 in B), but N's answers were also shorter (348 characters against about 420), because that agent answered 27 questions in one batch; that confound works against N and is not separable here.
+- **On fresh questions the library makes answers worse.** A and B on the held-out set were produced the same way (one batch of 10 each, similar length), so B vs A there is the cleanest comparison in either round: worse on 8 of 10, about one point out of 10. The losses come from reliable and specific: the answers lean on recent claims from posts (for example a price for AI interpretation replacing human interpreters) that the judge cannot check and scores as doubtful, and they give fewer concrete steps.
+- **Limit of the judge.** The judge model does not know events after its training data, so it cannot tell a true recent post from an invented one. Part of the reliability penalty may be that, not a real error. A judge with web access, or the user's own blind ratings, would separate the two.
+
+Taken together: injecting hits into the answer does not improve answers for a blind outside reader, and on held-out questions it hurts.
+
 ## Not measured yet
 
-- The A/B after the instruction change above.
+- A judge that can check recent claims, or the user's own blind ratings.
+- A design where the answer is written first and the hits come after it as a separate list.
 - Real use: how many `[Xn]` citations end up in deep-research reports over two weeks.
 - The 10 selected posts without full text are indexed by their notes only.
