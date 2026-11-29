@@ -214,3 +214,25 @@ def test_cache_from_an_older_key_format_is_not_reused(tmp_path, monkeypatch):
     np.savez(index.vector_path(tmp_path, cfg, "text"), keys=np.array(old_keys), vecs=np.zeros((len(rows), 3)))
     _, n = index.build_vectors(rows, cfg, tmp_path, "text")
     assert n == len(rows)
+
+
+def test_remote_accepts_the_search_subcommand_word(tmp_path):
+    import base64
+    import json
+    import subprocess
+
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    log = tmp_path / "argv.log"
+    (fake / "ssh").write_text(f'#!/bin/sh\nfor a in "$@"; do echo "$a" >> {log}; done\necho "X 库 · 无相关"\nexit 1\n')
+    (fake / "ssh").chmod(0o755)
+    cfg = tmp_path / "remote.json"
+    cfg.write_text(json.dumps({"ssh_target": "host", "remote_command": "/opt/xlib/run"}))
+    root = Path(__file__).resolve().parent.parent
+    env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "XLIB_REMOTE_CONFIG": str(cfg)}
+    for argv in (["search", "验证瓶颈"], ["验证瓶颈"]):
+        log.unlink(missing_ok=True)
+        subprocess.run([sys.executable, str(root / "bin/xlib-remote"), *argv], env=env, capture_output=True, text=True)
+        sent = log.read_text()
+        assert base64.b64encode("验证瓶颈".encode()).decode() in sent
+        assert base64.b64encode(b"search").decode() not in sent

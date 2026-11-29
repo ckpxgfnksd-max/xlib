@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run `xlib search` on the embedding host over SSH; fall back to local BM25 when the host does not answer.
 
-    xlib-remote "<question>" [--top 5]
+    xlib-remote [search] "<question>" [--top 5]
 
 Client config: ~/.config/xlib/remote.json with ssh_target, remote_command and optional wsl_distro, timeout_s.
 The query travels as base64, so shell characters on the remote side cannot change the command.
@@ -31,6 +31,8 @@ def local(query: str, top: str, reason: str) -> int:
 
 def main() -> int:
     args = sys.argv[1:]
+    if args[:1] == ["search"]:  # same call shape as `xlib search`; without this, "search" became the query
+        args = args[1:]
     if not args or args[0].startswith("-"):
         print(__doc__.strip(), file=sys.stderr)
         return 2
